@@ -13,12 +13,27 @@ const answers = new Map();
 const contact = {};
 const t = key => copy[lang][key];
 const el = (tag, text) => Object.assign(document.createElement(tag), {textContent:text ?? ""});
+function activeSteps() {
+  const couple = answers.get("sleepers")?.ids.includes("two");
+  const personal = model.steps.filter(s => s.personal);
+  return model.steps.flatMap(s => {
+    if (!couple || !s.personal) return [s];
+    if (s !== personal[0]) return [];
+    return [1,2].flatMap(person => personal.map(step => ({
+      ...step, id: person === 1 ? step.id : step.id + "_2", person
+    })));
+  });
+}
+function caption(step, key) {
+  const prefix = lang === "ru" ? "Человек " : "אדם ";
+  return (step.person ? prefix + step.person + " · " : "") + step[key][lang];
+}
 function rows() {
-  const result = model.steps.map(step => {
+  const result = activeSteps().map(step => {
     const a = answers.get(step.id);
     const values = step.options.filter(o => a.ids.includes(o.id)).map(o => o[lang]);
     if (a.comment.trim()) values.push(a.comment.trim());
-    return [step.label[lang], values.join(" · ") || t("empty")];
+    return [caption(step,'label'), values.join(" · ") || t("empty")];
   });
   const last = model.steps.at(-1);
   if (answers.get(last.id).ids.includes("visit_holon")) result.push([t("visit"), model.business.address[lang]]);
@@ -34,7 +49,7 @@ function render(focus = false) {
   document.documentElement.lang = lang;
   document.documentElement.dir = lang === "he" ? "rtl" : "ltr";
   for (const code of model.languages) $(code).setAttribute("aria-pressed", String(code === lang));
-  const steps = model.steps, done = page === steps.length, s = steps[page];
+  const steps = activeSteps(), done = page === steps.length, s = steps[page];
   $("title").textContent = t("title");
   $("address").textContent = model.business.address[lang];
   $("business-phone").textContent = model.business.phone;
@@ -67,7 +82,7 @@ function render(focus = false) {
   $("bar").max = steps.length;
   $("bar").value = Math.min(page+1,steps.length);
   $("bar").setAttribute("aria-label",$("count").textContent);
-  $("question").textContent = done ? t("summary") : s.question[lang];
+  $("question").textContent = done ? t("summary") : caption(s,'question');
   $("back").textContent = t("back"); $("back").hidden = page === 0;
   $("next").hidden = done; $("send").hidden = !done || review;
   $("next").textContent = page === steps.length-1 ? t("review") : t("next");
@@ -135,7 +150,7 @@ function render(focus = false) {
 }
 $("form").onsubmit = e => {
   e.preventDefault();
-  const s = model.steps[page]; if (!s) return;
+  const s = activeSteps()[page]; if (!s) return;
   const a = answers.get(s.id);
   if (s.required !== false && !a.ids.length && !a.comment.trim()) {
     $("error").textContent = t(s.allow_comment ? "choose" : "method"); return;
@@ -156,7 +171,10 @@ try {
   const r = await fetch(new URL("../templates/mattress-delta-forma.json", import.meta.url));
   if (!r.ok) throw Error(r.status);
   model = await r.json();
-  for (const s of model.steps) answers.set(s.id,{ids:[],comment:""});
+  for (const s of model.steps) {
+    answers.set(s.id,{ids:[],comment:""});
+    if (s.personal) answers.set(s.id + "_2",{ids:[],comment:""});
+  }
   render();
 } catch {
   $("form").hidden = true;
