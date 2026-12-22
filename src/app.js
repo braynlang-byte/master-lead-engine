@@ -1,6 +1,5 @@
 const $ = id => document.getElementById(id);
-const pairReview = document.documentElement.hasAttribute("data-pair-review");
-const review = pairReview || new URLSearchParams(location.search).get("mode") === "review";
+const review = new URLSearchParams(location.search).get("mode") === "review";
 const previewText = {
   ru: ["Режим предпросмотра — заявка пойдёт на проверку","Скопировать текст","Скопируйте карточку для проверки.","Текст скопирован","Выделите и скопируйте текст карточки."],
   he: ["מצב תצוגה מקדימה — הבקשה מיועדת לבדיקה","העתקת הטקסט","העתיקו את פרטי הבקשה לבדיקה.","הטקסט הועתק","אפשר לסמן ולהעתיק את הטקסט."]
@@ -90,13 +89,6 @@ function render(focus = false) {
   if (s?.person === 1 && steps[page+1]?.person === 2) {
     $("next").textContent = lang === "ru" ? "Перейти ко второму человеку" : "להמשך לפרטים של האדם השני";
   }
-  function updatePairStart() {
-    if (s?.id !== "sleepers") return;
-    const pair = answers.get(s.id).ids.includes("two");
-    $("next").textContent = pair ? (lang === "ru" ? "Начать с первого человека" : "נתחיל בפרטי האדם הראשון") : t("next");
-    if (pair) $("hint").textContent = lang === "ru" ? "Сначала ответьте за первого человека, затем за второго. Размер матраса выберете вместе в конце." : "קודם ממלאים את הפרטים של האדם הראשון, ואחר כך של השני. בסוף בוחרים גודל מזרן משותף.";
-    else $("hint").textContent = t("single");
-  }
   $("error").textContent = "";
   const host = $("answers"); host.replaceChildren();
   if (done) {
@@ -131,7 +123,6 @@ function render(focus = false) {
     $("send").removeAttribute("href");
     const a = answers.get(s.id), multi = s.type === "multi_choice";
     $("hint").textContent = s.allow_comment ? t(multi ? "multi" : "single") + (s.required === false ? " " + t("optional") : "") : "";
-    updatePairStart();
     const group = el("div"); group.className = "options"; host.append(group);
     for (const opt of s.options) {
       const btn = el("button",opt[lang]); btn.type = "button"; btn.dataset.id = opt.id;
@@ -139,7 +130,11 @@ function render(focus = false) {
       btn.onclick = () => {
         const selected = a.ids.includes(opt.id);
         a.ids = selected ? a.ids.filter(id => id !== opt.id) : multi ? [...a.ids,opt.id] : [opt.id];
-        updatePairStart();
+        if (s.id === "sleepers" && a.ids.length) {
+          page++;
+          render(true);
+          return;
+        }
         for (const b of group.children) b.setAttribute("aria-pressed",String(a.ids.includes(b.dataset.id)));
         $("error").textContent = "";
       };
@@ -181,16 +176,12 @@ $("form").onsubmit = e => {
 $("back").onclick = () => { if (page) { page--; render(true); } };
 for (const code of Object.keys(copy)) $(code).onclick = () => { if (model) { lang = code; render(); } };
 try {
-  const r = await fetch(new URL("../templates/mattress-delta-forma.json?v=pair2", import.meta.url));
+  const r = await fetch(new URL("../templates/mattress-delta-forma.json", import.meta.url), { cache: "no-store" });
   if (!r.ok) throw Error(r.status);
   model = await r.json();
   for (const s of model.steps) {
     answers.set(s.id,{ids:[],comment:""});
     if (s.personal) answers.set(s.id + "_2",{ids:[],comment:""});
-  }
-  if (pairReview) {
-    answers.get("sleepers").ids = ["two"];
-    page = 1;
   }
   render();
 } catch {
