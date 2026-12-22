@@ -1,5 +1,6 @@
 const $ = id => document.getElementById(id);
-const review = new URLSearchParams(location.search).get("mode") === "review";
+const pairReview = document.documentElement.hasAttribute("data-pair-review");
+const review = pairReview || new URLSearchParams(location.search).get("mode") === "review";
 const previewText = {
   ru: ["Режим предпросмотра — заявка пойдёт на проверку","Скопировать текст","Скопируйте карточку для проверки.","Текст скопирован","Выделите и скопируйте текст карточки."],
   he: ["מצב תצוגה מקדימה — הבקשה מיועדת לבדיקה","העתקת הטקסט","העתיקו את פרטי הבקשה לבדיקה.","הטקסט הועתק","אפשר לסמן ולהעתיק את הטקסט."]
@@ -186,6 +187,10 @@ try {
   for (const s of model.steps) {
     answers.set(s.id,{ids:[],comment:""});
     if (s.personal) answers.set(s.id + "_2",{ids:[],comment:""});
+  }
+  if (pairReview) {
+    answers.get("sleepers").ids = ["two"];
+    page = 1;
   }
   render();
 } catch {
