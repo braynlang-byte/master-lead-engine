@@ -40,4 +40,5 @@ dd { margin: 0; white-space: pre-line; overflow-wrap: anywhere }
 #welcome details a { display: block; color: #29563e; padding-block: .55rem }
 
 #badge { display:inline-block; border-radius:.7rem; padding:.4rem .7rem; color:#475638; background:#e6eadc }
-#copyCard { flex:1; color:white; background:#254b3b }
+#copyCard { font-size:.875rem; padding-inline:.7rem }
+#shareCard { flex:1; color:white; background:#254b3b }

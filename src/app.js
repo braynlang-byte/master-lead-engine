@@ -9,6 +9,7 @@ const copy = {
   he: {title:"התאמת מזרן", step:"שלב", of:"מתוך", back:"חזרה", next:"המשך", review:"לבדיקת הפרטים", summary:"סיכום הבקשה שלכם", send:"פתיחה בוואטסאפ", note:"כדאי לבדוק את הפרטים. את השליחה מאשרים בוואטסאפ.", comment:"תשובה משלכם או הערה", single:"אפשר לבחור תשובה או לכתוב במילים שלכם.", multi:"אפשר לבחור כמה תשובות או לכתוב במילים שלכם.", optional:"אפשר לדלג על השאלה הזאת.", empty:"ללא תשובה", choose:"בחרו תשובה או כתבו במילים שלכם.", method:"בחרו איך תרצו להמשיך.", invalid:"הזינו מספר טלפון כולל קידומת.", visit:"כתובת הסדנה"}
 };
 let lang = "ru", page = -1, model;
+let copyTimer;
 const answers = new Map();
 const contact = {};
 const t = key => copy[lang][key];
@@ -55,6 +56,8 @@ function render(focus = false) {
   $("business-phone").textContent = model.business.phone;
   $("badge").hidden = !review;
   $("badge").textContent = previewText[lang][0];
+  clearTimeout(copyTimer);
+  $("shareCard").hidden = true;
   $("copyCard").hidden = true;
   $("feedback").textContent = "";
   const welcome = $("welcome");
@@ -99,20 +102,39 @@ function render(focus = false) {
     const text = [model.business.name + " — " + t("title"), ...list.map(([k,v]) => k + ": " + v)].join("\n");
     if (review) {
       const words = previewText[lang];
-      $("hint").textContent = words[2];
+      $("hint").textContent = "";
       const button = $("copyCard");
       button.hidden = false;
       button.textContent = words[1];
-      button.onclick = async () => {
+      const copyText = async () => {
         try {
           await navigator.clipboard.writeText(text);
-          $("feedback").textContent = words[3];
+          button.textContent = lang === "ru" ? "✓ Скопировано" : "✓ הועתק";
+          clearTimeout(copyTimer);
+          copyTimer = setTimeout(() => { button.textContent = words[1]; }, 3000);
+          $("feedback").textContent = "";
         } catch {
           let field = $("manualCopy");
           if (!field) { field = el("textarea"); field.id = "manualCopy"; field.readOnly = true; field.setAttribute("aria-label",words[1]); host.append(field); }
           field.value = text; field.focus(); field.select();
           $("feedback").textContent = words[4];
         }
+      };
+      button.onclick = copyText;
+      const share = $("shareCard");
+      share.hidden = false;
+      share.textContent = lang === "ru" ? "Поделиться" : "שיתוף";
+      share.onclick = async () => {
+        const data = { text };
+        try {
+          if (typeof navigator.share === "function" && (!navigator.canShare || navigator.canShare(data))) {
+            await navigator.share(data);
+            return;
+          }
+        } catch (error) {
+          if (error.name === "AbortError") return;
+        }
+        await copyText();
       };
       if (focus) $("question").focus();
       return;
